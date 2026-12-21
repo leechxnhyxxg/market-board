@@ -113,7 +113,9 @@ const STAB = {"안정": "up", "보통": "sub", "불안": "warn", "위험": "dn"}
 const GROUPS = {all: "전체", benchmarks: "지수", stocks: "종목", sectors: "섹터"};
 const SUBJ = {US10Y: "미 10년물", DXY: "달러지수", USDJPY: "엔/달러", HY: "HY 스프레드", WTI: "WTI", GOLD: "금"};
 const SECTOR_KO = {XLK:"기술",XLF:"금융",XLE:"에너지",XLV:"헬스케어",XLI:"산업재",XLY:"경기소비재",XLP:"필수소비재",XLU:"유틸리티",XLB:"소재",XLRE:"부동산",XLC:"커뮤니케이션",
-  SPY:"S&P500",QQQ:"나스닥100",DIA:"다우",IWM:"러셀2000",SOXX:"반도체"};
+  SPY:"S&P500",QQQ:"나스닥100",DIA:"다우",IWM:"러셀2000",SOXX:"반도체",
+  AAPL:"애플",MSFT:"마이크로소프트",NVDA:"엔비디아",GOOGL:"알파벳(구글)",AMZN:"아마존",META:"메타",TSLA:"테슬라",AVGO:"브로드컴",
+  AMD:"AMD",TSM:"TSMC",NFLX:"넷플릭스",PLTR:"팔란티어",MU:"마이크론",ORCL:"오라클"};
 
 // ---- glossary: tap a dotted term to see what it means (first mention per block)
 let TERMRE = [], SEEN = new Set();  // SEEN: terms already underlined on this screen
@@ -215,7 +217,7 @@ function macro() {
 
 function tickers() {
   const q = TF.q.trim().toUpperCase();
-  let list = D.tickers.filter(t => (TF.group === "all" || t.group === TF.group) && (!q || t.t.includes(q) || (SECTOR_KO[t.t] || "").includes(TF.q.trim())));
+  let list = D.tickers.filter(t => (TF.group === "all" || t.group === TF.group) && (!q || t.t.includes(q) || (SECTOR_KO[t.t] || "").toUpperCase().includes(q)));
   list.sort((a, b) => b.band.z - a.band.z || b.chg - a.chg);
   let h = `<input class="search" id="q" placeholder="종목 검색 (예: NVDA)" value="${esc(TF.q)}">
     <div class="chips">${Object.entries(GROUPS).map(([k, v]) => `<button class="chip${TF.group === k ? " on" : ""}" data-g="${k}">${v}</button>`).join("")}</div>`;
