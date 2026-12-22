@@ -90,7 +90,11 @@ padding:6px 12px calc(16px + env(safe-area-inset-bottom));max-width:720px;margin
 .term{border-bottom:1px dotted var(--mute);cursor:help}
 .gl p{margin:8px 0}.gl b{display:block}
 .empty{color:var(--mute);text-align:center;padding:40px 0}
-.hist{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.hist:last-child{border-bottom:0}.hist .dt{flex:none;width:44px;color:var(--mute);font-size:13px}
+.ch{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;font-size:16px}.ib:disabled{opacity:.35}
+.cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.wd{font-size:12px;color:var(--mute)}
+.day{border:1px solid transparent;border-radius:10px;height:54px;padding:4px 0;font:inherit;color:var(--ink);background:var(--soft);display:flex;flex-direction:column;align-items:center;gap:3px}
+button.day{cursor:pointer}.day b{font-size:14px;line-height:1.2}.day i{width:8px;height:8px;border-radius:50%}.day em{font-style:normal;font-size:10px;line-height:1.1;font-variant-numeric:tabular-nums}
+.day.now{border-color:var(--acc)}.day.off{background:none;color:var(--mute)}.day.off b{font-weight:400}
 .dot{display:inline-block;width:9px;height:9px;border-radius:50%;margin-right:4px}
 footer{color:var(--mute);font-size:12px;text-align:center;margin:16px 0}
 #pop{position:fixed;left:12px;right:12px;bottom:calc(76px + env(safe-area-inset-bottom));z-index:11;display:none;background:var(--ink);color:var(--bg);
@@ -111,7 +115,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612212152";
+const V = "202612220119";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -165,8 +169,8 @@ const tkRow = t => `<div class="tk" data-t="${t.t}"><span class="n">${t.t}${divB
 const fold = (title, body, open = false) => `<details class="fold"${open ? " open" : ""}><summary>${title}</summary><div class="in">${body}</div></details>`;
 const heatBg = z => { const a = Math.min(Math.abs(z) / 2, 1) * .55 + .08; return z >= 0 ? `rgba(15,157,116,${a.toFixed(2)})` : `rgba(214,69,69,${a.toFixed(2)})`; };
 
-function tiles() {
-  const r = D.reg, out = [];
+function tiles(r = D.reg) {
+  const out = [];
   if (r.vix != null) out.push(["VIX", fx(r.vix, 1), r.vol || ""]);
   if (r.us10y != null) out.push(["미 10년물", fx(r.us10y) + "%", `20일 ${r.us10y_20d_bp > 0 ? "+" : ""}${fx(r.us10y_20d_bp, 0)}bp`]);
   if (r.hy != null) out.push(["HY 스프레드", fx(r.hy) + "%", "신용 " + (r.credit || "")]);
@@ -175,12 +179,11 @@ function tiles() {
 }
 
 // ---- tabs
-function home() {
-  const a = D.ai;
+function assess(a, reg, past = false) {  // one day's assessment: today (home) or a past day (calendar)
   let h = "";
   if (a && a.playbook) {
     const pb = a.playbook, ic = {up: "▲", range: "■", down: "▼"};
-    h += `<div class="card pb"><div class="lab">그래서 지금은</div><div class="st">${T(pb.state)}</div>
+    h += `<div class="card pb"><div class="lab">${past ? "그날 상태" : "그래서 지금은"}</div><div class="st">${T(pb.state)}</div>
       ${pb.scenarios.map(x => `<div class="sc"><span class="ic ${x.kind} ${x.kind === "up" ? "up" : x.kind === "down" ? "dn" : ""}">${ic[x.kind] || "•"}</span>
         <div><b>${esc(x.case)}</b><div class="sm sub">${T(x.means)}</div></div><span class="pr">${x.probability | 0}%</span></div>`).join("")}
       ${pb.alarms && pb.alarms.length ? `<div class="lab" style="margin-top:10px">경고등 · 이렇게 되면 조심</div><div class="alarm">${pb.alarms.map(x => `<span>${esc(x.item)} <b>${esc(x.level)}</b></span>`).join("")}</div>` : ""}
@@ -193,18 +196,23 @@ function home() {
       <p class="sm sub"><b>핵심 동인</b> ${T(a.drivers)}</p>${a.change_vs_prev ? `<p class="sm sub"><b>전날 대비</b> ${T(a.change_vs_prev)}</p>` : ""}</div>`;
     if (a.macro && a.macro.length) h += `<div class="card"><div class="lab">중요 매크로 소식</div>${a.macro.map(m =>
       `<div class="news"><span class="tone ${esc(m.tone)}">${esc(m.tone)}</span><div><span class="a">${esc(m.area)}</span>${T(m.view)}</div></div>`).join("")}</div>`;
-    h += `<div class="card"><div class="lab">매크로 한눈에</div>${tiles()}</div>`;
+    if (reg) h += `<div class="card"><div class="lab">매크로 한눈에</div>${tiles(reg)}</div>`;
     h += fold("강세 vs 약세", `<div class="lab up">강세 쪽 근거</div><p class="p">${T(a.bull_case)}</p>
       <div class="lab dn" style="margin-top:10px">약세 쪽 근거</div><p class="p">${T(a.bear_case)}</p>`);
     h += fold("이 진단이 틀린다면 · 프리모텀", `<ul>${(a.premortem || []).map(x => `<li>${T(x)}</li>`).join("")}</ul>`);
     if (a.forecasts && a.forecasts.length) h += fold("확률 예측 · 자동 채점", a.forecasts.map(f => { const p = Math.max(0, Math.min(100, f.probability | 0));
       return `<div class="row"><div class="rh"><span><b>${esc(SUBJ[f.subject] || f.subject)}</b> ${f.horizon_days}거래일 뒤 ${fx(f.level, f.level >= 100 ? 1 : 2)} ${f.condition === "above" ? "위" : "아래"}</span><b style="color:var(--acc)">${p}%</b></div>
-      <div class="bar"><i style="width:${p}%"></i></div><div class="sm sub">${T(f.why)}</div></div>`; }).join(""));
+      <div class="bar"><i style="width:${p}%"></i></div>${f.result ? `<div class="sm"><b class="${f.result.outcome ? "up" : "dn"}">${f.result.outcome ? "실제로 일어남" : "일어나지 않음"}</b> <span class="mute">${f.result.target.slice(5).replace("-", "/")} ${fx(f.result.value)}</span></div>` : ""}<div class="sm sub">${T(f.why)}</div></div>`; }).join(""));
     h += fold("다음 세션 체크포인트", (a.watch || []).map(w => `<div class="row"><b>${T(w.item)}</b><div style="color:var(--acc)">${esc(w.level)}</div><div class="sm sub">${T(w.why)}</div></div>`).join(""), true);
     if (a.technical && a.technical.length) h += fold("기술적 관찰", `<ul>${a.technical.map(x => `<li>${T(x)}</li>`).join("")}</ul>`);
   } else {
-    h += `<div class="card"><div class="lab">오늘은 Claude 진단이 없습니다</div>${tiles()}</div>`;
+    h += `<div class="card"><div class="lab">이날은 Claude 진단이 없습니다</div>${reg ? tiles(reg) : ""}</div>`;
   }
+  return h;
+}
+
+function home() {
+  let h = assess(D.ai, D.reg);
   const bench = D.tickers.filter(t => t.group === "benchmarks");
   if (bench.length) h += `<div class="lab" style="margin:14px 4px 6px">지수 · 이번 주 예상범위 안 위치</div><div class="list">${bench.map(tkRow).join("")}</div>`;
   return h;
@@ -267,10 +275,49 @@ function record() {
     if (r.calibration && r.calibration.length) h += `<table style="margin-top:8px"><tr><th>말한 확률</th><th>건수</th><th>실제 적중</th></tr>${r.calibration.map(c => `<tr><td>${c.prob_range}</td><td>${c.n}</td><td>${c.hit_rate_pct}%</td></tr>`).join("")}</table>`;
     if (r.recent) h += `<div class="lab" style="margin-top:12px">최근 채점</div>${r.recent.slice().reverse().map(x => `<div class="row rh"><span>${x.made.slice(5)} ${esc(SUBJ[x.subject] || x.subject)} ${fx(x.level, 1)} ${x.condition === "above" ? "위" : "아래"} ${x.probability}%</span><b class="${x.outcome ? "up" : "dn"}">${x.outcome ? "적중" : "빗나감"}</b></div>`).join("")}`;
   } else h += `<p class="sm sub">아직 채점된 예측이 없습니다. 예측은 5·10거래일 뒤 자동으로 채점돼요.</p>`;
-  h += `</div><div class="card"><div class="lab">지난 진단</div>`;
-  const col = {"안정": "var(--up)", "보통": "var(--mute)", "불안": "var(--warn)", "위험": "var(--dn)"};
-  h += (D.history || []).map(x => `<div class="hist"><span class="dt">${x.date.slice(5).replace("-", "/")}</span><div><div class="sm"><span class="dot" style="background:${col[x.stability] || "var(--mute)"}"></span><b>${esc(x.stability)}</b> · ${esc(x.bias)} · 확신 ${esc(x.confidence)}</div><div class="sm sub">${esc(x.headline)}</div></div></div>`).join("") || `<p class="sm sub">기록 없음</p>`;
-  return h + "</div>";
+  return calendar() + h + "</div>";
+}
+
+// ---- calendar of past sessions
+const DOT = {"안정": "var(--up)", "보통": "var(--mute)", "불안": "var(--warn)", "위험": "var(--dn)"};
+let CM = null;  // month on screen, "YYYY-MM"
+const shiftMonth = (m, k) => { const [y, n] = m.split("-").map(Number), i = y * 12 + n - 1 + k; return `${Math.floor(i / 12)}-${String(i % 12 + 1).padStart(2, "0")}`; };
+function calendar() {
+  const H = D.history || [];
+  if (!H.length) return `<div class="card"><p class="sm sub">기록 없음</p></div>`;
+  const by = Object.fromEntries(H.map(x => [x.date, x])), last = H[0].date.slice(0, 7), first = H[H.length - 1].date.slice(0, 7);
+  CM = CM || last;
+  const [y, m] = CM.split("-").map(Number), lead = new Date(y, m - 1, 1).getDay(), n = new Date(y, m, 0).getDate();
+  let c = ["일", "월", "화", "수", "목", "금", "토"].map(w => `<span class="wd">${w}</span>`).join("") + "<span></span>".repeat(lead);
+  for (let d = 1; d <= n; d++) {
+    const k = `${CM}-${String(d).padStart(2, "0")}`, x = by[k];
+    c += x ? `<button data-day="${k}" class="day${k === D.session ? " now" : ""}" aria-label="${m}월 ${d}일 ${esc(x.stability || "진단 없음")}"><b>${d}</b><i style="background:${DOT[x.stability] || "var(--line)"}"></i><em class="${cls(x.spy)}">${x.spy == null ? "" : pct(x.spy)}</em></button>`
+      : `<span class="day off"><b>${d}</b>${(D.holidays || []).includes(k) ? "<em>휴장</em>" : ""}</span>`;
+  }
+  return `<div class="card"><div class="ch"><button class="ib" data-cm="-1" aria-label="이전 달"${CM <= first ? " disabled" : ""}>‹</button><b>${y}년 ${m}월</b><button class="ib" data-cm="1" aria-label="다음 달"${CM >= last ? " disabled" : ""}>›</button></div>
+    <div class="cal">${c}</div>
+    <div class="legend" style="margin:10px 0 0">${Object.entries(DOT).map(([k, v]) => `<span><span class="dot" style="background:${v}"></span>${k}</span>`).join("")}<span class="mute">숫자 = SPY 등락</span></div>
+    <p class="sm mute" style="margin:4px 0 0">날짜(미국 거래일)를 누르면 그날 진단이 열려요</p></div>`;
+}
+async function openDay(k) {
+  const H = D.history, i = H.findIndex(x => x.date === k); if (i < 0) return;
+  let d = null;
+  try { const r = await fetch(`day/${k}.json?v=${V}`, {cache: "no-store"}); if (r.ok) d = await r.json(); } catch (e) {}
+  SEEN = new Set();
+  const dt = new Date(k + "T12:00:00"), prev = H[i + 1], next = H[i - 1];
+  const row = t => `<div class="row rh"><span><b>${t.t}</b> <span class="mute sm">${SECTOR_KO[t.t] || ""}</span></span><span>${fx(t.close)} <span class="${cls(t.chg)}">${pct(t.chg)}</span> · <b>${t.z >= 0 ? "+" : ""}${fx(t.z, 1)}σ</b></span></div>`;
+  let h = `<div class="grab"></div><div class="ch"><button class="ib" ${prev ? `data-day="${prev.date}"` : "disabled"} aria-label="이전 거래일">‹</button><b>${dt.getMonth() + 1}월 ${dt.getDate()}일 (${"일월화수목금토"[dt.getDay()]}) 마감</b><button class="ib" ${next ? `data-day="${next.date}"` : "disabled"} aria-label="다음 거래일">›</button></div>`;
+  if (d) {
+    const out = d.tickers.filter(t => Math.abs(t.z) >= 1).sort((a, b) => b.z - a.z), idx = d.tickers.filter(t => ["SPY", "QQQ", "DIA", "IWM", "SOXX"].includes(t.t));
+    h += assess(d.ai, d.reg, true);
+    if (idx.length) h += `<div class="card"><div class="lab">그날 지수</div>${idx.map(row).join("")}</div>`;
+    h += `<div class="card"><div class="lab">주간 ±1σ 밖 종목</div>${out.map(row).join("") || '<p class="sm sub" style="margin:0">없음</p>'}</div>`;
+  } else h += `<div class="empty">그날 기록을 불러오지 못했어요</div>`;
+  const b = $("#sheetBody");
+  b.innerHTML = h + `<button class="ib" style="width:100%;height:42px" id="closeSheet">닫기</button>`;
+  $("#sheet").classList.add("on"); document.body.style.overflow = "hidden"; b.scrollTop = 0;
+  $("#closeSheet").onclick = closeSheet;
+  b.querySelectorAll("[data-day]").forEach(el => el.onclick = () => openDay(el.dataset.day));
 }
 
 // ---- ticker sheet with interactive chart
@@ -383,6 +430,8 @@ function render() {
   v.querySelectorAll("[data-t]").forEach(el => el.onclick = () => openTicker(el.dataset.t));
   v.querySelectorAll("[data-g]").forEach(el => { if (el.classList.contains("chip")) el.onclick = () => { TF.group = el.dataset.g; render(); }; });
   v.querySelectorAll("[data-m]").forEach(el => el.onclick = () => { MF = el.dataset.m; render(); });
+  v.querySelectorAll("[data-day]").forEach(el => el.onclick = () => openDay(el.dataset.day));
+  v.querySelectorAll("[data-cm]").forEach(el => el.onclick = () => { CM = shiftMonth(CM, +el.dataset.cm); render(); });
   const gq = $("#gq"); if (gq) gq.oninput = () => { GQ = gq.value; const pos = gq.selectionStart; render(); const n = $("#gq"); n.focus(); n.setSelectionRange(pos, pos); };
   const q = $("#q"); if (q) q.oninput = () => { TF.q = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
 }
