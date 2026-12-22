@@ -89,7 +89,7 @@ padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-righ
 .pb .st{font-size:18px;font-weight:800;line-height:1.4;margin:2px 0 10px}.sc{display:flex;gap:10px;align-items:flex-start;padding:9px 0;border-top:1px solid var(--line)}
 .sc .ic{flex:none;width:28px;height:28px;border-radius:8px;display:flex;align-items:center;justify-content:center;font-weight:800}
 .sc .ic.up{background:color-mix(in srgb,var(--up) 15%,transparent)}.sc .ic.down{background:color-mix(in srgb,var(--dn) 15%,transparent)}.sc .ic.range{background:var(--soft);color:var(--sub)}
-.sc .pr{margin-left:auto;font-weight:800;font-variant-numeric:tabular-nums}.alarm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.alarm span{font-size:13px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--ink);border-radius:8px;padding:3px 8px}
+.sc .pr i{display:block;font-style:normal;font-weight:500;font-size:11px;color:var(--mute);white-space:nowrap}.sc .pr{margin-left:auto;text-align:right;flex:none;font-weight:800;font-variant-numeric:tabular-nums}.alarm{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.alarm span{font-size:13px;background:color-mix(in srgb,var(--warn) 14%,transparent);color:var(--ink);border-radius:8px;padding:3px 8px}
 .mad{display:grid;grid-template-columns:repeat(3,1fr);gap:4px 10px;font-size:13px}.mad b{font-size:11px;color:var(--mute);font-weight:500;display:block}.legend i{display:inline-block;width:14px;height:2px;vertical-align:middle;margin-right:4px}
 .tip{font-size:12px;color:var(--sub);min-height:18px;font-variant-numeric:tabular-nums}
 .term{border-bottom:1px dotted var(--mute);cursor:help}
@@ -120,7 +120,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612220345";
+const V = "202612220421";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -189,8 +189,10 @@ function assess(a, reg, past = false) {  // one day's assessment: today (home) o
   if (a && a.playbook) {
     const pb = a.playbook, ic = {up: "▲", range: "■", down: "▼"};
     h += `<div class="card pb"><div class="lab">${past ? "그날 상태" : "그래서 지금은"}</div><div class="st">${T(pb.state)}</div>
+      ${pb.target ? `<div class="sm sub" style="margin:-4px 0 8px">${pb.horizon_days}거래일 뒤(${pb.target.slice(5).replace("-", "/")}) SPY 종가 확률</div>` : ""}
       ${pb.scenarios.map(x => `<div class="sc"><span class="ic ${x.kind} ${x.kind === "up" ? "up" : x.kind === "down" ? "dn" : ""}">${ic[x.kind] || "•"}</span>
-        <div><b>${esc(x.case)}</b><div class="sm sub">${T(x.means)}</div></div><span class="pr">${x.probability | 0}%</span></div>`).join("")}
+        <div><b>${esc(x.case)}</b>${pb.result && pb.result.actual === x.kind ? ` <b class="sm" style="color:var(--acc)">← 실제 ${fx(pb.result.close)}</b>` : ""}<div class="sm sub">${T(x.means)}</div></div><span class="pr">${x.probability | 0}%${x.base == null ? "" : `<i>옵션 ${x.base}%</i>`}</span></div>`).join("")}
+      ${pb.scenarios.some(x => x.base != null) ? `<p class="sm sub" style="margin:8px 0 0">${pb.odds_reason ? `<b>옵션과 다르게 본 이유</b> ${T(pb.odds_reason)}` : `큰 숫자는 Claude 판단, 작은 숫자는 ${T("옵션 계산")}이에요.`}</p>` : ""}
       ${pb.alarms && pb.alarms.length ? `<div class="lab" style="margin-top:10px">경고등 · 이렇게 되면 조심</div><div class="alarm">${pb.alarms.map(x => `<span>${esc(x.item)} <b>${esc(x.level)}</b></span>`).join("")}</div>` : ""}
       <p class="sm mute" style="margin:10px 0 0">시장 상태 정리이며 매수·매도 권유가 아닙니다</p></div>`;
   }
@@ -206,7 +208,7 @@ function assess(a, reg, past = false) {  // one day's assessment: today (home) o
       <div class="lab dn" style="margin-top:10px">약세 쪽 근거</div><p class="p">${T(a.bear_case)}</p>`);
     h += fold("이 진단이 틀린다면 · 프리모텀", `<ul>${(a.premortem || []).map(x => `<li>${T(x)}</li>`).join("")}</ul>`);
     if (a.forecasts && a.forecasts.length) h += fold("확률 예측 · 자동 채점", a.forecasts.map(f => { const p = Math.max(0, Math.min(100, f.probability | 0));
-      return `<div class="row"><div class="rh"><span><b>${esc(SUBJ[f.subject] || f.subject)}</b> ${f.horizon_days}거래일 뒤 ${fx(f.level, f.level >= 100 ? 1 : 2)} ${f.condition === "above" ? "위" : "아래"}</span><b style="color:var(--acc)">${p}%</b></div>
+      return `<div class="row"><div class="rh"><span><b>${esc(SUBJ[f.subject] || f.subject)}</b> ${f.horizon_days}거래일 뒤 ${fx(f.level, f.level >= 100 ? 1 : 2)} ${f.condition === "above" ? "위" : "아래"}</span><span><b style="color:var(--acc)">${p}%</b>${f.base == null ? "" : ` <span class="mute sm">옵션 ${f.base}%</span>`}</span></div>
       <div class="bar"><i style="width:${p}%"></i></div>${f.result ? `<div class="sm"><b class="${f.result.outcome ? "up" : "dn"}">${f.result.outcome ? "실제로 일어남" : "일어나지 않음"}</b> <span class="mute">${f.result.target.slice(5).replace("-", "/")} ${fx(f.result.value)}</span></div>` : ""}<div class="sm sub">${T(f.why)}</div></div>`; }).join(""));
     h += fold("다음 세션 체크포인트", (a.watch || []).map(w => `<div class="row"><b>${T(w.item)}</b><div style="color:var(--acc)">${esc(w.level)}</div><div class="sm sub">${T(w.why)}</div></div>`).join(""), true);
     if (a.technical && a.technical.length) h += fold("기술적 관찰", `<ul>${a.technical.map(x => `<li>${T(x)}</li>`).join("")}</ul>`);
@@ -278,8 +280,11 @@ function record() {
   if (r.n) {
     h += `<div class="tiles"><div class="tile"><b>채점된 예측</b><span>${r.n}건</span></div><div class="tile"><b>${T("브라이어")} 점수</b><span>${fx(r.brier, 3)}</span><i>0에 가까울수록 정확 · 0.25 = 동전</i></div></div>`;
     if (r.calibration && r.calibration.length) h += `<table style="margin-top:8px"><tr><th>말한 확률</th><th>건수</th><th>실제 적중</th></tr>${r.calibration.map(c => `<tr><td>${c.prob_range}</td><td>${c.n}</td><td>${c.hit_rate_pct}%</td></tr>`).join("")}</table>`;
-    if (r.recent) h += `<div class="lab" style="margin-top:12px">최근 채점</div>${r.recent.slice().reverse().map(x => `<div class="row rh"><span>${x.made.slice(5)} ${esc(SUBJ[x.subject] || x.subject)} ${fx(x.level, 1)} ${x.condition === "above" ? "위" : "아래"} ${x.probability}%</span><b class="${x.outcome ? "up" : "dn"}">${x.outcome ? "적중" : "빗나감"}</b></div>`).join("")}`;
+    if (r.recent) h += `<div class="lab" style="margin-top:12px">최근 채점</div>${r.recent.slice().reverse().map(x => `<div class="row rh"><span>${x.made.slice(5)} ${esc(SUBJ[x.subject] || x.subject)} ${fx(x.level, 1)} ${x.condition === "above" ? "위" : "아래"} ${x.probability}%</span><b class="${x.outcome ? "up" : "dn"}">${x.outcome ? "일어남" : "안 일어남"}</b></div>`).join("")}`;
   } else h += `<p class="sm sub">아직 채점된 예측이 없습니다. 예측은 5·10거래일 뒤 자동으로 채점돼요.</p>`;
+  const vs = [["위·유지·아래 시나리오", r.scenarios], ["확률 예측", r.vs_option]].filter(x => x[1]);
+  if (vs.length) h += `<div class="lab" style="margin-top:12px">Claude와 ${T("옵션 계산")}, 누가 더 정확한가</div><table><tr><th></th><th>건수</th><th>Claude</th><th>옵션</th></tr>${vs.map(([k, v]) =>
+    `<tr><td>${k}</td><td>${v.n}</td><td class="${v.claude < v.option ? "up" : ""}">${fx(v.claude, 3)}</td><td class="${v.option < v.claude ? "up" : ""}">${fx(v.option, 3)}</td></tr>`).join("")}</table><p class="sm mute" style="margin:6px 0 0">낮을수록 정확해요(초록이 앞선 쪽). 20건이 안 되면 우연일 수 있어요.</p>`;
   return calendar() + h + "</div>";
 }
 
