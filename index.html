@@ -120,7 +120,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612220228";
+const V = "202612220334";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -280,7 +280,12 @@ function record() {
     if (r.calibration && r.calibration.length) h += `<table style="margin-top:8px"><tr><th>말한 확률</th><th>건수</th><th>실제 적중</th></tr>${r.calibration.map(c => `<tr><td>${c.prob_range}</td><td>${c.n}</td><td>${c.hit_rate_pct}%</td></tr>`).join("")}</table>`;
     if (r.recent) h += `<div class="lab" style="margin-top:12px">최근 채점</div>${r.recent.slice().reverse().map(x => `<div class="row rh"><span>${x.made.slice(5)} ${esc(SUBJ[x.subject] || x.subject)} ${fx(x.level, 1)} ${x.condition === "above" ? "위" : "아래"} ${x.probability}%</span><b class="${x.outcome ? "up" : "dn"}">${x.outcome ? "적중" : "빗나감"}</b></div>`).join("")}`;
   } else h += `<p class="sm sub">아직 채점된 예측이 없습니다. 예측은 5·10거래일 뒤 자동으로 채점돼요.</p>`;
-  return calendar() + h + "</div>";
+  h += "</div>";
+  const c = D.ref;
+  if (c) h += `<div class="card"><div class="lab">1σ 폭 대조 · 매일 자동</div>${c.status === "ok" ? `<div class="tiles"><div class="tile"><b>비슷한 종목</b><span>${c.match}/${c.n}</span><i>차이 15% 이내</i></div><div class="tile"><b>우리 폭이 보통</b><span>${c.median_pct > 0 ? "+" : ""}${fx(c.median_pct, 1)}%</span><i>+면 우리가 더 넓음</i></div></div>
+    ${c.off.length ? `<p class="sm" style="margin:8px 0 0"><b>차이 큰 종목</b> ${c.off.map(x => `${x.t} ${x.pct > 0 ? "+" : ""}${x.pct}%`).join(" · ")}</p>` : ""}` : `<p class="sm sub">${c.status === "other_week" ? "상대 사이트가 아직 다른 주 범위를 보여줘서 비교하지 않았어요" : "오늘은 비교하지 못했어요"}</p>`}
+    <p class="sm mute" style="margin:6px 0 0">sigmarange.com 공개 화면과 폭만 비교해요. 우리 값은 우리 옵션 데이터로 따로 계산해요.</p></div>`;
+  return calendar() + h;
 }
 
 // ---- calendar of past sessions
