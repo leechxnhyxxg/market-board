@@ -120,7 +120,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612222217";
+const V = "202612230016";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -218,8 +218,15 @@ function assess(a, reg, past = false) {  // one day's assessment: today (home) o
   return h;
 }
 
+function events(list) {
+  return `<div class="card"><div class="lab">다가오는 일정 · 한국시간</div>${list.map(e =>
+    `<div class="row rh"><span>${e.big ? "<b>" : ""}${T(e.name)}${e.big ? "</b>" : ""}</span><span class="${e.big ? "warn" : "sub"}">${esc(e.kst)}</span></div>`).join("")}</div>`;
+}
+
 function home() {
   let h = assess(D.ai, D.reg);
+  const big = (D.events || []).filter(e => e.big);
+  if (big.length) h += events(big);
   const bench = D.tickers.filter(t => t.group === "benchmarks");
   if (bench.length) h += `<div class="lab" style="margin:14px 4px 6px">지수 · 이번 주 예상범위 안 위치</div><div class="list">${bench.map(tkRow).join("")}</div>`;
   return h;
@@ -228,12 +235,22 @@ function home() {
 function macro() {
   const L = D.lens || {};
   let h = `<div class="card"><div class="lab">매크로 한눈에</div>${tiles()}</div>`;
-  const rows = [];
-  if (L.rates) rows.push(["금리 분해", `10년물 ${fx(L.rates.nominal)}% = 실질 ${fx(L.rates.real)}% + 기대인플레 ${fx(L.rates.breakeven)}%`, L.rates.read || "", /할인율|의심/.test(L.rates.read || "") ? "warn" : ""]);
+  const rows = [], sg = (v, d = 0) => (v > 0 ? "+" : "") + fx(v, d), md = s => s.slice(5).replace("-", "/");
+  if (L.policy) { const p = L.policy; rows.push(["연준", `기준금리 ${fx(p.lower)}~${fx(p.upper)}%${p.last_move_date ? ` · 마지막 변경 ${p.last_move_date.replaceAll("-", "/")} ${sg(p.last_move_bp)}bp` : ""}${p.us2y != null ? ` · 2년물 ${fx(p.us2y)}%` : ""}${p.next_fomc ? ` · 다음 회의 ${md(p.next_fomc)}` : ""}`, p.read ? "시장은 " + p.read : "", /인상/.test(p.read || "") ? "warn" : ""]); }
+  if (L.econ) { const e = L.econ, d = [];
+    if (e.core_cpi_yoy != null) d.push(`근원 CPI ${fx(e.core_cpi_yoy, 1)}%${e.core_cpi_3m_ann != null ? `(최근 3개월 속도 ${fx(e.core_cpi_3m_ann, 1)}%)` : ""}`);
+    if (e.core_pce_yoy != null) d.push(`근원 PCE ${fx(e.core_pce_yoy, 1)}%`);
+    if (e.payrolls_k != null) d.push(`신규 고용 ${sg(e.payrolls_k * 1000)}명`);
+    if (e.unemployment != null) d.push(`실업률 ${fx(e.unemployment, 1)}%`);
+    if (e.gdpnow != null) d.push(`성장률 추정 ${fx(e.gdpnow, 1)}%`);
+    if (d.length) rows.push(["경기·물가", d.join(" · "), e.inflation_read || "", /빨라/.test(e.inflation_read || "") ? "warn" : ""]); }
+  if (L.funding) rows.push(["자금시장", `SOFR ${fx(L.funding.sofr)}% · 지급준비금 금리와 차이 ${sg(L.funding.spread_5d_bp, 1)}bp(5일 평균)${L.funding.reserves_bn != null ? ` · 지급준비금 $${fx(L.funding.reserves_bn, 0)}B` : ""}`, L.funding.read, L.funding.read === "여유" ? "" : "warn"]);
+  if (L.rates) rows.push(["금리 분해", `10년물 ${fx(L.rates.nominal)}% = 실질 ${fx(L.rates.real)}% + 기대인플레 ${fx(L.rates.breakeven)}%${L.rates.term_premium != null ? ` · 기간 프리미엄 ${fx(L.rates.term_premium)}%` : ""}${L.rates.estimated ? " · 오늘 값은 추정" : ""}`, L.rates.read || "", /할인율|의심/.test(L.rates.read || "") ? "warn" : ""]);
   if (L.liquidity) rows.push(["유동성", `역레포 $${fx(L.liquidity.rrp_bn, 1)}B · 순유동성 4주 ${L.liquidity.net_4w_bn > 0 ? "+" : ""}${fx(L.liquidity.net_4w_bn, 0)}B`, L.liquidity.rrp_low ? "완충재 고갈" : "완충재 여유", L.liquidity.rrp_low ? "warn" : ""]);
   if (L.stock_bond) rows.push(["주식-채권 상관", `SPY·TLT 60일 ${fx(L.stock_bond.corr_60d)}`, L.stock_bond.read, L.stock_bond.corr_60d > .2 ? "warn" : ""]);
   if (L.yen) rows.push(["엔화", `USD/JPY ${fx(L.yen.usdjpy)} · 1일 ${fx(L.yen.chg_1d_pct)}%`, (L.yen.flags || []).join(" · ") || "특이 없음", (L.yen.flags || []).length ? "warn" : ""]);
   if (L.vol_curve) rows.push(["VIX 기간구조", `VIX3M/VIX ${fx(L.vol_curve.vix3m_over_vix)}`, L.vol_curve.zone, /백워/.test(L.vol_curve.zone) ? "dn" : /평탄/.test(L.vol_curve.zone) ? "warn" : ""]);
+  if (D.events && D.events.length) h += events(D.events);
   if (rows.length) h += `<div class="card"><div class="lab">시장 점검 · 코드 계산</div>${rows.map(([a, d, s, c]) =>
     `<div class="row"><div class="rh"><b>${T(a)}</b><b class="${c}">${esc(s)}</b></div><div class="sm sub">${esc(d)}</div></div>`).join("")}</div>`;
   if (L.trend) h += `<div class="card"><div class="lab">지수 추세 · 200일선 기준</div><table><tr><th>지수</th><th>국면</th><th>거리</th><th>20일 변동성</th></tr>${Object.entries(L.trend).map(([t, x]) =>
@@ -246,7 +263,7 @@ function macro() {
       `<button class="chip${MF === c ? " on" : ""}" data-m="${esc(c)}">${c === "all" ? "전체" : esc(c)}</button>`).join("")}</div>`;
     const f = (v, u) => v == null ? "—" : (v > 0 ? "+" : "") + Number(v).toFixed(1) + (u === "%" ? "%" : u === "bp" ? "bp" : "");
     h += `<div class="card"><table><tr><th>지표</th><th>수준</th><th>1주</th><th>1개월</th><th>1년 위치</th></tr>${cats.filter(c => MF === "all" || MF === c).map(c =>
-      `<tr><th colspan="5" class="cat">${esc(c)}</th></tr>` + snap[c].map(r => `<tr><td>${T(r.name)}</td><td>${Math.abs(r.level) >= 1000 ? fx(r.level, 0) : fx(r.level)}</td>
+      `<tr><th colspan="5" class="cat">${esc(c)}</th></tr>` + snap[c].map(r => `<tr><td>${T(r.name)}${r.freq ? ` <span class="mute sm">${r.freq === "월" ? +r.date.slice(5, 7) + "월" : Math.ceil(+r.date.slice(5, 7) / 3) + "분기"}</span>` : ""}${r.est ? ` <span class="mute sm">추정</span>` : ""}</td><td>${Math.abs(r.level) >= 1000 ? fx(r.level, 0) : fx(r.level)}</td>
       <td>${f(r["1w"], r.unit)}</td><td>${f(r["1m"], r.unit)}</td><td class="mute">${r.pctile_1y ?? ""}</td></tr>`).join("")).join("")}</table>
       <p class="sm mute">1년 위치 = 지난 1년 중 백분위(100이면 1년 최고)</p></div>`;
   }
