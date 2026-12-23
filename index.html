@@ -120,7 +120,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612230016";
+const V = "202612231229";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -137,7 +137,8 @@ const SUBJ = {US10Y: "미 10년물", DXY: "달러지수", USDJPY: "엔/달러", 
 const SECTOR_KO = {XLK:"기술",XLF:"금융",XLE:"에너지",XLV:"헬스케어",XLI:"산업재",XLY:"경기소비재",XLP:"필수소비재",XLU:"유틸리티",XLB:"소재",XLRE:"부동산",XLC:"커뮤니케이션",
   SPY:"S&P500",QQQ:"나스닥100",DIA:"다우",IWM:"러셀2000",SOXX:"반도체",
   AAPL:"애플",MSFT:"마이크로소프트",NVDA:"엔비디아",GOOGL:"알파벳(구글)",AMZN:"아마존",META:"메타",TSLA:"테슬라",AVGO:"브로드컴",
-  AMD:"AMD",TSM:"TSMC",NFLX:"넷플릭스",PLTR:"팔란티어",MU:"마이크론",ORCL:"오라클"};
+  AMD:"AMD",TSM:"TSMC",NFLX:"넷플릭스",PLTR:"팔란티어",MU:"마이크론",ORCL:"오라클",ANT:"앤트로픽",
+  JPM:"JP모건",V:"비자",LLY:"일라이릴리",UNH:"유나이티드헬스",WMT:"월마트",COST:"코스트코",HD:"홈디포",XOM:"엑슨모빌",CAT:"캐터필러",GEV:"GE 버노바",CRM:"세일즈포스",COIN:"코인베이스"};
 
 // ---- glossary: tap a dotted term to see what it means (first mention per block)
 let LB = true; try { new RegExp("(?<!a)b"); } catch (e) { LB = false; }  // older Safari: no lookbehind
@@ -218,6 +219,23 @@ function assess(a, reg, past = false) {  // one day's assessment: today (home) o
   return h;
 }
 
+function flows(F) {
+  const row = (a, d, s, c = "") => `<div class="row"><div class="rh"><b>${a}</b><b class="${c}">${esc(s)}</b></div>${d.map(x => `<div class="sm sub">${x}</div>`).join("")}</div>`;
+  const side = r => /늘리는|매수/.test(r) ? "up" : /줄이는|매도/.test(r) ? "dn" : "";
+  let h = `<div class="card"><div class="lab">알고리즘 자금 · 추정</div>`;
+  for (const [t, x] of Object.entries(F)) { if (t === "cot") continue;
+    const v = x.vol_control, r = x.trend;
+    if (v) h += row(`${t} ${T("변동성 조절 펀드")}`, [`추정 주식 비중 ${v.exposure_pct}% · 1주 전 ${v.week_ago_pct}% · 1개월 전 ${v.month_ago_pct}%`,
+      `5일간 잠잠하면 ${v.if_calm_5d_pct}% · 크게 흔들리면 ${v.if_shock_5d_pct}%`], v.read, side(v.read));
+    if (r) h += row(`${t} ${T("추세 추종(CTA)")}`, [Object.entries(r.signals).map(([k, s]) => `${k} <b class="${s.up ? "up" : "dn"}">${s.up ? "▲" : "▼"}</b>`).join(" · "),
+      [r.buy_levels.length ? `위로 매수 기준 ${r.buy_levels.map(l => fx(l, 0)).join(" · ")}` : "", r.sell_levels.length ? `아래로 매도 기준 ${r.sell_levels.map(l => fx(l, 0)).join(" · ")}` : ""].filter(Boolean).join(" / ") + ` (지금 ${fx(x.close, 0)})`], r.read, side(r.read));
+  }
+  const c = Object.values(F.cot || {});
+  if (c.length) h += `<div class="lab" style="margin-top:12px">실제 선물 포지션 · ${T("CFTC")} ${c[0].date.slice(5).replace("-", "/")} 기준</div><table><tr><th>헤지펀드·CTA</th><th>순포지션</th><th>1주</th><th>3년 위치</th></tr>${c.map(x =>
+    `<tr><td>${esc(x.name)}</td><td>${fx(x.net_pct_oi, 1)}%</td><td>${x.chg_1w > 0 ? "+" : ""}${fx(x.chg_1w, 1)}</td><td class="mute">${x.pctile}</td></tr>`).join("")}</table><p class="sm mute" style="margin:6px 0 0">전체 계약 대비 비율. 지수 선물은 차익거래 때문에 원래 마이너스가 많아서 부호보다 변화를 보세요.</p>`;
+  return h + `<p class="sm mute" style="margin:8px 0 0">흔한 규칙을 우리 데이터에 적용한 추정이에요. 숫자보다 방향과 기준 가격만 참고하세요.</p></div>`;
+}
+
 function events(list) {
   return `<div class="card"><div class="lab">다가오는 일정 · 한국시간</div>${list.map(e =>
     `<div class="row rh"><span>${e.big ? "<b>" : ""}${T(e.name)}${e.big ? "</b>" : ""}</span><span class="${e.big ? "warn" : "sub"}">${esc(e.kst)}</span></div>`).join("")}</div>`;
@@ -253,6 +271,7 @@ function macro() {
   if (D.events && D.events.length) h += events(D.events);
   if (rows.length) h += `<div class="card"><div class="lab">시장 점검 · 코드 계산</div>${rows.map(([a, d, s, c]) =>
     `<div class="row"><div class="rh"><b>${T(a)}</b><b class="${c}">${esc(s)}</b></div><div class="sm sub">${esc(d)}</div></div>`).join("")}</div>`;
+  if (L.flows) h += flows(L.flows);
   if (L.trend) h += `<div class="card"><div class="lab">지수 추세 · 200일선 기준</div><table><tr><th>지수</th><th>국면</th><th>거리</th><th>20일 변동성</th></tr>${Object.entries(L.trend).map(([t, x]) =>
     `<tr><td><b>${t}</b></td><td class="${/아래/.test(x.phase) ? "dn" : /위/.test(x.phase) ? "up" : "warn"}">${esc(x.phase.replace("200일선 ", ""))}</td><td>${fx(x.dist_200_pct, 1)}%</td><td class="${x.high_vol ? "warn" : ""}">${fx(x.rv20_pct, 0)}%</td></tr>`).join("")}</table></div>`;
   if (D.movers && D.movers.length) h += `<div class="card"><div class="lab">평소보다 크게 움직인 지표</div>${D.movers.map(m =>
@@ -302,6 +321,9 @@ function record() {
   const vs = [["위·유지·아래 시나리오", r.scenarios], ["확률 예측", r.vs_option]].filter(x => x[1]);
   if (vs.length) h += `<div class="lab" style="margin-top:12px">Claude와 ${T("옵션 계산")}, 누가 더 정확한가</div><table><tr><th></th><th>건수</th><th>Claude</th><th>옵션</th></tr>${vs.map(([k, v]) =>
     `<tr><td>${k}</td><td>${v.n}</td><td class="${v.claude < v.option ? "up" : ""}">${fx(v.claude, 3)}</td><td class="${v.option < v.claude ? "up" : ""}">${fx(v.option, 3)}</td></tr>`).join("")}</table><p class="sm mute" style="margin:6px 0 0">낮을수록 정확해요(초록이 앞선 쪽). 20건이 안 되면 우연일 수 있어요.</p>`;
+  const b = r.bands;
+  if (b) h += `</div><div class="card"><div class="lab">주간 ${T("±1σ")} 범위 적중률</div><div class="tiles"><div class="tile"><b>범위 안에서 마감</b><span>${b.inside_pct}%</span><i>알맞으면 약 68%</i></div><div class="tile"><b>기록</b><span>${b.weeks}주</span><i>종목 ${b.n}건</i></div></div>
+    <p class="sm sub" style="margin:8px 0 0">지난주(${b.last.end.slice(5).replace("-", "/")} 마감) ${b.last.n}개 중 ${b.last.inside}개가 범위 안 · ${b.read ? esc(b.read) : "아직 주 수가 적어 판단하기 일러요(8주부터)"}</p>`;
   return calendar() + h + "</div>";
 }
 
@@ -367,7 +389,7 @@ async function openTicker(sym) {
     <div class="card"><div class="kv">
       <div><b>${T("주간 예상범위")}</b>${fx(b.lower, 1)} – ${fx(b.upper, 1)}${b.method === "hv" ? ' <span class="mute sm">*</span>' : ""}</div>
       <div><b>예상범위 안 위치</b>${b.z >= 0 ? "+" : ""}${fx(b.z, 1)}σ</div>
-      <div><b>${T("RSI")}</b>${fx(t.rsi, 0)}</div><div><b>52주 범위</b>${fx(t.lo52, 1)} – ${fx(t.hi52, 1)}</div>
+      <div><b>${T("RSI")}</b>${fx(t.rsi, 0)}</div><div><b>${t.short ? "상장 후" : "52주"} 범위</b>${fx(t.lo52, 1)} – ${fx(t.hi52, 1)}</div>
 
       <div><b>옵션 ${T("감마")}</b>${g ? (g.regime === "positive" ? "완충(+)" : "증폭(−)") + (g.flip ? ` · 플립 ${fx(g.flip, 1)}` : "") : "—"}</div>
       <div><b>${T("PDI")}</b>${p.v == null ? `<span class="mute sm">축적 중 ${p.history}/12일</span>` : fx(p.v, 0) + (p.provisional ? ` <span class="mute sm">임시(${p.history}일)</span>` : "") + (p.signal === "bull" ? ' <span class="up">강세</span>' : p.signal === "bear" ? ' <span class="dn">약세</span>' : "")}</div>
@@ -397,9 +419,10 @@ let LIB = null, CH = null, SRON = false;
 const chartLib = () => LIB = LIB || new Promise((ok, no) => { const s = document.createElement("script"); s.src = "lwc.js?v=5.4.0"; s.onload = ok; s.onerror = () => { LIB = null; no(); }; document.head.append(s); });
 function dropChart() { if (CH) { CH.remove(); CH = null; } const f = $("body > .cbox"); if (f) f.remove(); }
 const sma = (a, n) => { let q = 0; return a.map((v, i) => { q += v - (i >= n ? a[i - n] : 0); return i >= n - 1 ? q / n : null; }); };
-function rsi14(c) {  // Wilder, same as engine/chart/indicators.py
-  let u = 0, d = 0; return c.map((v, i) => { if (!i) return null; const x = v - c[i - 1], k = i === 1 ? 1 : 1 / 14;
-    u += (Math.max(x, 0) - u) * k; d += (Math.max(-x, 0) - d) * k; return i < 14 ? null : d ? 100 - 100 / (1 + u / d) : 100; });
+function rsi14(c) {  // Wilder, started from the mean of the first 14 moves; same as engine/chart/indicators.py
+  let u = 0, d = 0; return c.map((v, i) => { if (!i) return null; const x = v - c[i - 1], up = Math.max(x, 0), dn = Math.max(-x, 0);
+    if (i <= 14) { u += up / 14; d += dn / 14; } else { u += (up - u) / 14; d += (dn - d) / 14; }
+    return i < 14 ? null : d ? 100 - 100 / (1 + u / d) : 100; });
 }
 function weekly(px) {
   const w = {d: [], o: [], h: [], l: [], c: [], v: []}; let key = null;
