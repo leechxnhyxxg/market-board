@@ -120,7 +120,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612242130";
+const V = "202612260305";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -236,6 +236,21 @@ function flows(F) {
   return h + `<p class="sm mute" style="margin:8px 0 0">흔한 규칙을 우리 데이터에 적용한 추정이에요. 숫자보다 방향과 기준 가격만 참고하세요.</p></div>`;
 }
 
+function krw(k) {
+  const won = v => fx(v, 0) + "원", c = r => /^유리/.test(r) ? "up" : /^불리/.test(r) ? "dn" : "", r = k.record;
+  const w = Math.max(0, Math.min(100, k.pctile_3y));
+  return `<div class="card"><div class="lab">원/달러 · 환전</div>
+    <div class="tiles"><div class="tile"><b>지금 환율</b><span>${won(k.rate)}</span><i>1주 ${k.chg_1w_pct > 0 ? "+" : ""}${fx(k.chg_1w_pct, 1)}% · ${esc(k.way)}</i></div>
+    <div class="tile"><b>최근 3년 중 위치</b><span>${k.pctile_3y}%</span><i>0% 가장 쌈 · 100% 가장 비쌈</i></div></div>
+    <div class="bar" style="margin:10px 0"><i style="width:${w}%"></i></div>
+    <div class="row rh"><span>원 → 달러 (달러 사기)</span><b class="${c(k.buy_usd)}">${esc(k.buy_usd)}</b></div>
+    <div class="row rh"><span>달러 → 원 (달러 팔기)</span><b class="${c(k.sell_usd)}">${esc(k.sell_usd)}</b></div>
+    <div class="row rh"><span>싼 구간 / 비싼 구간</span><span>${won(k.cheap_below)} 아래 / ${won(k.dear_above)} 위</span></div>
+    <div class="row rh"><span>최근 1년 최저 / 최고</span><span>${won(k.low_1y)} / ${won(k.high_1y)}</span></div>
+    ${r ? `<p class="sm sub" style="margin:8px 0 0">과거 10년에 이런 위치였을 때 3개월 뒤 환율이 오른 비율은 <b>${r.up_pct}%</b>, 평균 ${r.avg_pct > 0 ? "+" : ""}${fx(r.avg_pct, 1)}%였어요(전체 기간은 ${r.all_up_pct}%). ${r.enough ? `서로 떨어진 사례 ${r.episodes}번 기준이에요.` : `서로 떨어진 사례가 ${r.episodes}번뿐이라 참고만 하세요.`}</p>` : ""}
+    <p class="sm mute" style="margin:8px 0 0">가장 좋은 날은 미리 알 수 없어서 싼지 비싼지만 보여줘요. 여러 번 나눠 바꾸면 위험이 줄고, 은행·증권사의 환율 우대도 꼭 비교하세요. 시장 환율이라 실제 환전 가격과 조금 달라요.</p></div>`;
+}
+
 function events(list) {
   return `<div class="card"><div class="lab">다가오는 일정 · 한국시간</div>${list.map(e =>
     `<div class="row rh"><span>${e.big ? "<b>" : ""}${T(e.name)}${e.big ? "</b>" : ""}</span><span class="${e.big ? "warn" : "sub"}">${esc(e.kst)}</span></div>`).join("")}</div>`;
@@ -243,6 +258,7 @@ function events(list) {
 
 function home() {
   let h = assess(D.ai, D.reg);
+  if ((D.lens || {}).krw) h += krw(D.lens.krw);
   const big = (D.events || []).filter(e => e.big);
   if (big.length) h += events(big);
   const bench = D.tickers.filter(t => t.group === "benchmarks");
@@ -391,9 +407,10 @@ async function openTicker(sym) {
       <div><b>예상범위 안 위치</b>${b.z >= 0 ? "+" : ""}${fx(b.z, 1)}σ</div>
       <div><b>${T("RSI")}</b>${fx(t.rsi, 0)}</div><div><b>${t.short ? "상장 후" : "52주"} 범위</b>${fx(t.lo52, 1)} – ${fx(t.hi52, 1)}</div>
 
-      <div><b>옵션 ${T("감마")}</b>${g ? (g.regime === "positive" ? "완충(+)" : "증폭(−)") + (g.flip ? ` · 플립 ${fx(g.flip, 1)}` : "") : "—"}</div>
+      <div><b>옵션 ${T("감마")}</b>${g ? (g.regime === "positive" ? "완충(+)" : "증폭(−)") + (g.flip ? ` · 플립 ${fx(g.flip, 1)}` : "") + (g.asof ? ` <span class="mute sm">${g.asof.slice(5).replace("-", "/")} 기준</span>` : "") : "—"}</div>
       <div><b>${T("PDI")}</b>${p.v == null ? `<span class="mute sm">축적 중 ${p.history}/12일</span>` : fx(p.v, 0) + (p.provisional ? ` <span class="mute sm">임시(${p.history}일)</span>` : "") + (p.signal === "bull" ? ' <span class="up">강세</span>' : p.signal === "bear" ? ' <span class="dn">약세</span>' : "")}</div>
       </div><div class="lab" style="margin-top:12px">${T("이평")}선 대비 현재가</div><div class="mad">${MAS.map(w => `<div><b>${w}일선</b>${ma(String(w))}</div>`).join("")}</div>
+      ${b.method === "sigmarange" || (g && g.source) ? `<p class="sm mute" style="margin:10px 0 0">${[b.method === "sigmarange" ? "주간 예상범위" : "", g && g.source ? "감마" : ""].filter(Boolean).join("·")} 출처: <a href="https://sigmarange.com" target="_blank" rel="noopener">sigmarange.com</a></p>` : ""}
       ${t.signals.length ? `<div style="margin-top:10px">${t.signals.map(s => `<span class="chip" style="display:inline-block;margin:0 4px 4px 0">${T(s)}</span>`).join("")}</div>` : ""}
       ${t.unusual.length ? `<p class="sm sub">큰 옵션 베팅: ${t.unusual.map(u => `${u.exp.slice(5)} ${u.strike}${u.type === "C" ? "콜" : "풋"} $${u.prem_m}M`).join(", ")}</p>` : ""}</div>
     <div class="card"><div class="lab">RSI ${T("다이버전스")}</div>${(t.div || []).length ? t.div.map(d => { const k = DIVKO[d.kind] || [d.kind, ""];
