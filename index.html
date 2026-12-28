@@ -32,7 +32,7 @@ main{max-width:720px;margin:0 auto;padding:0 12px}
 .verdict span{font-size:19px;font-weight:800}
 .hl{font-size:17px;font-weight:700;line-height:1.45;margin:0 0 6px}.p{margin:0 0 6px}.sm{font-size:13px}
 .tiles{display:grid;grid-template-columns:1fr 1fr;gap:8px}.tile{background:var(--soft);border-radius:10px;padding:8px 10px}
-.tile b{display:block;font-size:12px;color:var(--mute);font-weight:500}.tile span{font-size:18px;font-weight:700}.tile i{display:block;font-style:normal;font-size:12px;color:var(--sub)}
+.tile b{display:block;font-size:12px;color:var(--mute);font-weight:500}.tile span{font-size:18px;font-weight:700}.tile span b,.tile i b{display:inline;font-size:inherit;font-weight:700;color:inherit}.tile b.up{color:var(--up)}.tile b.dn{color:var(--dn)}.tile i{display:block;font-style:normal;font-size:12px;color:var(--sub)}
 .news{display:flex;gap:10px;padding:10px 0;border-bottom:1px solid var(--line)}.news:last-child{border-bottom:0}
 .tone{flex:none;font-size:12px;font-weight:700;border-radius:6px;padding:1px 7px;height:22px;line-height:20px}
 .tone.우호{color:var(--up);background:color-mix(in srgb,var(--up) 14%,transparent)}.tone.부담{color:var(--dn);background:color-mix(in srgb,var(--dn) 14%,transparent)}
@@ -94,6 +94,9 @@ padding:calc(8px + env(safe-area-inset-top)) calc(8px + env(safe-area-inset-righ
 .tip{font-size:12px;color:var(--sub);min-height:18px;font-variant-numeric:tabular-nums}
 .term{border-bottom:1px dotted var(--mute);cursor:help}
 .gl p{margin:8px 0}.gl b{display:block}
+.fld{display:flex;align-items:center;gap:10px;padding:6px 0}.fld label{flex:none;width:92px;font-size:13px;color:var(--sub)}.fld>div{flex:1;min-width:0;display:flex;flex-wrap:wrap;align-items:center;gap:4px 8px}
+.pin{flex:1;min-width:0;width:100%;border:1px solid var(--line);background:var(--soft);color:var(--ink);border-radius:8px;padding:8px 10px;font:inherit;font-size:16px}.fld .seg button{padding:7px 12px;font-size:13px}.fld .nt{flex-basis:100%}
+.go{width:100%;height:44px;margin-top:12px;background:var(--acc);border-color:var(--acc);color:#fff;font-size:15px;font-weight:700}.act{display:flex;gap:6px;margin-top:6px}.act .pin{max-width:110px;padding:4px 8px}.act .ib{flex:none}.sx{height:26px;min-width:26px;padding:0 6px}
 .empty{color:var(--mute);text-align:center;padding:40px 0}
 .ch{display:flex;align-items:center;justify-content:space-between;margin:0 2px 10px;font-size:16px}.ib:disabled{opacity:.35}
 .cal{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:4px;text-align:center}.wd{font-size:12px;color:var(--mute)}
@@ -112,6 +115,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <main id="view"><div class="empty">불러오는 중…</div></main>
 <nav id="nav">
 <button data-tab="home" class="on"><b>◎</b>진단</button>
+<button data-tab="plan"><b>✎</b>계획</button>
 <button data-tab="macro"><b>≋</b>매크로</button>
 <button data-tab="tickers"><b>▤</b>종목</button>
 <button data-tab="record"><b>✓</b>기록</button>
@@ -120,7 +124,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612260305";
+const V = "202612281321";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -418,9 +422,10 @@ async function openTicker(sym) {
       <div class="sm">${d.p1.date.slice(5)} ${fx(d.p1.price)} (RSI ${fx(d.p1.rsi, 0)}) → ${d.p2.date.slice(5)} ${fx(d.p2.price)} (RSI ${fx(d.p2.rsi, 0)})</div><div class="sm sub">${k[1]}</div></div>`; }).join("")
       + '<p class="sm mute" style="margin:6px 0 0">차트에 선으로 표시 · 점선은 미확정</p>' : '<p class="sm sub" style="margin:0">최근 15거래일 안에 생긴 다이버전스 없음</p>'}</div>
     <div class="card"><div class="lab">${T("지지")}·${T("저항")} 사다리</div><div class="ladder">${lad.join("")}</div></div>
-    <button class="ib" style="width:100%;height:42px" id="closeSheet">닫기</button>`;
+    <button class="ib go" id="toPlan" style="margin:0 0 8px">이 종목으로 계획 세우기</button><button class="ib" style="width:100%;height:42px" id="closeSheet">닫기</button>`;
   $("#sheet").classList.add("on"); document.body.style.overflow = "hidden";
   $("#closeSheet").onclick = closeSheet;
+  $("#toPlan").onclick = () => { PO = {...PSET, ...(PO || store("mb_plan") || {}), t: sym, entry: "", stop: ""}; store("mb_plan", PO); closeSheet(); TAB = "plan"; location.hash = TAB; render(); scrollTo(0, 0); };
   const slot = $("#cslot");
   let px = null;
   try { [px] = await Promise.all([fetch(`px/${sym}.json?v=${V}`, {cache: "no-store"}).then(r => r.json()), chartLib()]); } catch (e) {}
@@ -503,17 +508,165 @@ function chart(el, px, t) {
   draw();
 }
 
+// ---- plan tab: how much to buy and where to get out. Account size and trades stay in this browser (localStorage);
+// the site is public, so nothing typed here is ever sent anywhere.
+const PSET = {t: "SPY", acct: "", unit: "krw", risk: 1, atr: 4, r: 3, entry: "", stop: ""}, PCAP = .2;
+let PO = null, PL = null, PXC = {}, PMSG = "";
+const store = (k, v) => { try { if (v === undefined) return JSON.parse(localStorage.getItem(k)); localStorage.setItem(k, JSON.stringify(v)); return true; } catch (e) { return null; } };
+const num = v => { const x = parseFloat(String(v ?? "").replace(/,/g, "")); return isFinite(x) ? x : null; };
+const usd = (v, d = 0) => (v < 0 ? "-" : "") + "$" + fx(Math.abs(v), d);
+const fxRate = () => { const k = (D.lens || {}).krw; return k && k.rate > 0 ? k.rate : null; };
+const won = v => { const r = fxRate(); return r ? `약 ${fx(Math.round(v * r / 1e4), 0)}만 원` : ""; };
+
+function planCalc(t, o, rate) {  // pure: numbers in, numbers out
+  const entry = num(o.entry) || t.close, a = num(o.acct), own = num(o.stop);
+  const stop = own || (t.atr ? entry - o.atr * t.atr : null);
+  if (!(entry > 0) || stop == null) return {err: "가격을 확인해 주세요"};
+  if (stop <= 0 || stop >= entry) return {err: "손절가는 매수가보다 낮아야 해요"};
+  const dist = entry - stop, out = {entry, stop, target: entry + o.r * dist, dist, pct: dist / entry};
+  if (!(a > 0)) return out;
+  const acct = o.unit === "krw" ? (rate ? a * 1e4 / rate : null) : a;
+  if (!acct) return out;
+  const raw = acct * o.risk / 100 / dist, cap = acct * PCAP / entry, q = Math.min(raw, cap);
+  const qty = q >= 1 ? Math.floor(q) : Math.floor(q * 100) / 100;
+  return {...out, acct, qty, capped: cap < raw, cost: qty * entry, share: qty * entry / acct, loss: qty * dist, gain: qty * o.r * dist};
+}
+function planState(p, px) {  // what happened since the purchase, from daily bars after the session it was saved on
+  const i0 = px ? px.d.indexOf(p.start) : -1;
+  if (i0 < 0) return {now: null, ev: null, k: 1};
+  let k = px.c[i0] / p.ref; if (Math.abs(k - 1) < .1) k = 1;  // a split since then rescales the old prices
+  let ev = null;
+  for (let i = i0 + 1; i < px.d.length && !ev; i++) {
+    if (px.l[i] <= p.stop * k) ev = {kind: "stop", d: px.d[i], price: Math.min(px.o[i], p.stop * k)};
+    else if (px.h[i] >= p.target * k) ev = {kind: "target", d: px.d[i], price: Math.max(px.o[i], p.target * k)};
+  }
+  return {now: px.c[px.c.length - 1], ev, k};
+}
+const planR = (p, price, k = 1) => (price / k - p.entry) / (p.entry - p.stop);
+
+function plan() {
+  PO = PO || {...PSET, ...(store("mb_plan") || {})}; PL = PL || (store("mb_trades") || []).map(cleanTrade).filter(Boolean);
+  const t = D.tickers.find(x => x.t === PO.t) || D.tickers[0]; PO.t = t.t;
+  const spy = D.tickers.find(x => x.t === "SPY"), m = spy && spy.ma["200"];
+  const seg = (id, vals) => `<span class="seg" data-ps="${id}">${vals.map(([v, l]) => `<button data-v="${v}"${String(PO[id]) === String(v) ? ' class="on"' : ""}>${l}</button>`).join("")}</span>`;
+  const f = (l, b, note = "") => `<div class="fld"><label>${l}</label><div>${b}${note ? `<span class="sm mute nt">${note}</span>` : ""}</div></div>`;
+  const inp = (id, ph) => `<input class="pin" id="p_${id}" inputmode="decimal" autocomplete="off" placeholder="${esc(ph)}" value="${esc(PO[id])}">`;
+  let h = "";
+  if (m != null) h += `<div class="card"><div class="lab">1. 시장부터 확인</div><div class="rh"><b class="${m > 0 ? "up" : "dn"}" style="font-size:17px">${m > 0 ? "SPY가 200일선 위" : "SPY가 200일선 아래"}</b><b class="${cls(m)}">${pct(m)}</b></div>
+    <p class="sm sub" style="margin:4px 0 0">${m > 0 ? (m < .01 ? "바로 위라서 금방 뒤집힐 수 있어요. 한 번에 다 사지 않는 게 안전해요." : "과거에는 아래에 있을 때보다 크게 잃는 폭이 작았어요. 사라는 신호는 아니니 손절가는 꼭 정해 두세요.") : "과거에는 이럴 때 쉬면 크게 잃는 폭이 줄었어요(대신 상승장에서는 수익도 줄었어요). 새로 사는 건 미루거나 줄이는 쪽이 안전해요."}</p></div>`;
+  const opt = g => D.tickers.filter(x => x.group === g).map(x => `<option value="${x.t}"${x.t === t.t ? " selected" : ""}>${x.t}${SECTOR_KO[x.t] && SECTOR_KO[x.t] !== x.t ? " · " + SECTOR_KO[x.t] : ""}</option>`).join("");
+  h += `<div class="card"><div class="lab">2. 계획 세우기</div>
+    ${f("종목", `<select class="pin" id="p_t">${[["stocks", "종목"], ["benchmarks", "지수"], ["sectors", "섹터"]].map(([g, n]) => `<optgroup label="${n}">${opt(g)}</optgroup>`).join("")}</select>`)}
+    ${f("살 가격 ($)", inp("entry", fx(t.close)), "비우면 마지막 종가")}
+    ${f("계좌 크기", inp("acct", PO.unit === "krw" ? "예: 1000" : "예: 7500") + seg("unit", [["krw", "만 원"], ["usd", "달러"]]))}
+    ${f("틀리면 잃을 돈", seg("risk", [[.5, "0.5%"], [1, "1%"], [2, "2%"]]), "계좌 대비")}
+    ${f("손절 폭", seg("atr", [[2.5, "좁게"], [4, "보통"], [6, "넓게"]]), "하루 평균 변동폭의 2.5·4·6배")}
+    ${f("손절가 직접", inp("stop", "선택"), "적으면 손절 폭 대신 써요")}
+    ${f("목표", seg("r", [[2, "2배"], [3, "3배"]]), "손절 폭 대비")}
+    <div id="pout"></div></div>
+    <div id="plist"></div>
+    ${fold("이 숫자들은 어디서 나왔나", `<ul class="sm"><li>2000년부터의 S&amp;P 500 종목으로 매수 타점 규칙 3,834개를 시험했지만, 마지막 시험까지 통과한 규칙은 없었어요. 그래서 <b>뭘 언제 사라는 신호는 주지 않아요.</b></li>
+      <li>손절을 아주 좁게 잡는 방식과, 조금 올랐다고 바로 파는 방식은 2000~2015년과 2016~2020년 모두 성적이 나빴어요. 그래서 기본값이 보통 폭과 3배예요.</li>
+      <li>한 종목은 계좌의 20%까지만 계산해요.</li><li>손절가에 주문을 걸어도 밤사이 급락하면 더 낮은 가격에 팔릴 수 있어요. 수수료·세금·환전 비용은 빠져 있어요.</li></ul>`)}`;
+  return h;
+}
+function planOut() {
+  const el = $("#pout"); if (!el) return;
+  const t = D.tickers.find(x => x.t === PO.t), c = planCalc(t, PO, fxRate());
+  if (c.err) { el.innerHTML = `<p class="sm dn" style="margin:10px 0 0">${c.err}</p>`; return; }
+  const tile = (a, v, s, k = "") => `<div class="tile"><b>${a}</b><span class="${k}">${v}</span><i>${s}</i></div>`, warn = [];
+  let h = `<div class="tiles" style="margin-top:12px">${tile("손절가", "$" + fx(c.stop), "여기 오면 팔기 · -" + (c.pct * 100).toFixed(1) + "%", "dn")}${tile("목표가", "$" + fx(c.target), "+" + ((c.target / c.entry - 1) * 100).toFixed(1) + "%", "up")}`;
+  if (c.qty != null) h += tile("살 수량", c.qty > 0 ? fx(c.qty, c.qty < 1 ? 2 : 0) + "주" : "0주", `${usd(c.cost)} · 계좌의 ${(c.share * 100).toFixed(0)}%`)
+    + tile("틀리면 / 맞으면", `<span class="dn">${usd(-c.loss)}</span>`, `${won(c.loss) ? `${won(c.loss)} 손실<br>` : ""}맞으면 <b class="up">+${usd(c.gain)}</b>`);
+  h += "</div>";
+  if (c.qty == null) warn.push(num(PO.acct) > 0 ? "환율 데이터가 없어요. 계좌 크기를 달러로 넣어 주세요." : "계좌 크기를 넣으면 몇 주 살지 계산해요.");
+  else if (c.qty < 1) warn.push(c.qty > 0 ? "1주가 안 돼요. 소수점 매수가 되는 증권사에서만 살 수 있어요." : "이 계좌 크기로는 위험 한도 안에서 살 수 없어요.");
+  if (c.capped) warn.push("한 종목에 몰리지 않게 계좌의 20%에서 잘랐어요.");
+  if (!num(PO.stop) && PO.atr < 4) warn.push("좁은 손절은 평소 흔들림에도 걸리기 쉬워요. 과거 시험에서도 좁을수록 성적이 나빴어요.");
+  if (t.ma["200"] != null && t.ma["200"] < 0) warn.push(`${t.t}가 200일선 아래예요. 아직 하락 추세일 수 있어요.`);
+  if (t.short) warn.push("상장한 지 1년이 안 돼 변동폭 계산이 덜 믿을 만해요.");
+  if (Math.abs(c.entry / t.close - 1) > .1) warn.push("살 가격이 마지막 종가와 10% 넘게 달라요. 맞는지 확인해 주세요.");
+  const res = t.up.filter(z => z.mid > c.entry && z.mid < c.target).sort((a, b) => a.mid - b.mid)[0], sup = t.down.filter(z => z.mid < c.entry && z.mid > c.stop).sort((a, b) => b.mid - a.mid)[0];
+  const ref = [res ? `목표 전 저항 ${fx(res.mid)}` : "", sup ? `손절 전 지지 ${fx(sup.mid)}` : ""].filter(Boolean).join(" · ");
+  const ev = (D.events || []).filter(e => e.big).slice(0, 2).map(e => `${e.kst} ${e.name}`).join(", ");
+  if (ref) h += `<p class="sm sub" style="margin:10px 0 0">${ref}</p>`;
+  if (ev) h += `<p class="sm sub" style="margin:4px 0 0">큰 발표: ${esc(ev)}</p>`;
+  if (warn.length) h += `<ul class="sm warn">${warn.map(x => `<li>${esc(x)}</li>`).join("")}</ul>`;
+  if (c.qty > 0) h += `<button class="ib go" id="pbuy">이대로 샀어요 · 기록하기</button>`;
+  el.innerHTML = h;
+  const b = $("#pbuy");
+  if (b) b.onclick = () => {
+    const spy = D.tickers.find(x => x.t === "SPY");
+    PL.unshift({id: Date.now(), t: t.t, start: D.session, ref: t.close, entry: c.entry, stop: +c.stop.toFixed(4), target: +c.target.toFixed(4), qty: c.qty, share: c.share, spy: spy ? spy.close : null});
+    PMSG = store("mb_trades", PL) ? `${t.t} 기록했어요` : "이 브라우저에는 저장할 수 없어요(비공개 모드인지 확인해 주세요)"; planList();
+    $("#plist").scrollIntoView({behavior: "smooth"});
+  };
+}
+function cleanTrade(p) {  // also guards pasted backups
+  if (!p || !D.tickers.some(x => x.t === p.t) && !/^[A-Z.-]{1,6}$/.test(p.t || "")) return null;
+  const q = {id: +p.id, t: String(p.t), start: String(p.start), ref: +p.ref, entry: +p.entry, stop: +p.stop, target: +p.target, qty: +p.qty, share: +p.share || 0, spy: +p.spy || null};
+  if (p.exit != null) Object.assign(q, {exit: +p.exit, end: String(p.end), r: +p.r, spyEnd: +p.spyEnd || null});
+  const ok = [q.id, q.ref, q.entry, q.stop, q.target, q.qty].every(x => isFinite(x) && x > 0) && q.stop < q.entry && /^\d{4}-\d\d-\d\d$/.test(q.start) && (q.exit == null || (q.exit > 0 && isFinite(q.r) && /^\d{4}-\d\d-\d\d$/.test(q.end)));
+  return ok ? q : null;
+}
+const savePL = msg => { PMSG = store("mb_trades", PL) ? msg : "이 브라우저에는 저장할 수 없어요"; planList(); };
+async function planList() {
+  const open = PL.filter(p => p.exit == null), need = [...new Set(open.map(p => p.t))].filter(t => !(t in PXC));
+  if (need.length) await Promise.all(need.map(t => fetch(`px/${t}.json?v=${V}`, {cache: "no-store"}).then(r => r.ok ? r.json() : null).catch(() => null).then(x => { PXC[t] = x; })));
+  const el = $("#plist"); if (!el) return;
+  const rTxt = r => `<b class="${cls(r)}">${r > 0 ? "+" : ""}${fx(r, 1)}배</b>`, md = d => d.slice(5).replace("-", "/");
+  let h = `<div class="card"><div class="lab">3. 내 매매 · 이 휴대폰에만 저장돼요</div>${PMSG ? `<p class="sm" style="margin:0 0 6px;color:var(--acc)">${esc(PMSG)}</p>` : ""}`; PMSG = "";
+  if (!PL.length) h += `<p class="sm sub" style="margin:0">아직 기록이 없어요. 계획대로 샀으면 위의 "이대로 샀어요"를 누르세요. 손절가나 목표가에 닿았는지 매일 확인해 드려요.</p>`;
+  if (open.length) { const risk = open.reduce((s, p) => s + p.share * (p.entry - p.stop) / p.entry, 0);
+    h += `<p class="sm sub" style="margin:0 0 4px">갖고 있는 종목 ${open.length}개 · 모두 손절되면 계좌의 약 <b class="dn">-${(risk * 100).toFixed(1)}%</b></p>`; }
+  for (const p of open) { const s = planState(p, PXC[p.t]), k = s.k, now = s.now;
+    const st = s.ev ? (s.ev.kind === "stop" ? `<b class="dn">손절가에 닿음 (${md(s.ev.d)})</b>` : `<b class="up">목표가에 닿음 (${md(s.ev.d)})</b>`) : now == null ? '<span class="mute">가격 없음</span>' : "보유 중";
+    h += `<div class="row"><div class="rh"><b>${esc(p.t)} ${fx(p.qty, p.qty < 1 ? 2 : 0)}주</b><span>${st}</span></div>
+      <div class="sm sub">${md(p.start)} 마감 뒤 ${fx(p.entry * k)}에 매수 · 손절 ${fx(p.stop * k)} · 목표 ${fx(p.target * k)}</div>
+      ${now == null ? "" : `<div class="sm">지금 ${fx(now)} · <span class="${cls(now / k - p.entry)}">${pct(now / k / p.entry - 1)}</span> · 손절 폭의 ${rTxt(planR(p, now, k))}</div>`}
+      <div class="act"><input class="pin" id="x_${p.id}" inputmode="decimal" aria-label="판 가격" value="${(s.ev ? s.ev.price : now ?? p.entry).toFixed(2)}"><button class="ib" data-sell="${p.id}">이 가격에 팔았어요</button><button class="ib" data-del="${p.id}">삭제</button></div></div>`; }
+  const done = PL.filter(p => p.exit != null);
+  if (done.length) { const w = done.filter(p => p.r > 0).length, avg = done.reduce((s, p) => s + p.r, 0) / done.length, both = done.filter(p => p.spy && p.spyEnd);
+    const mine = both.reduce((s, p) => s + p.exit / p.entry - 1, 0) / both.length, sp = both.reduce((s, p) => s + p.spyEnd / p.spy - 1, 0) / both.length;
+    h += `<div class="lab" style="margin-top:12px">내 성적</div><div class="tiles"><div class="tile"><b>끝난 매매</b><span>${done.length}번</span><i>이긴 비율 ${Math.round(w / done.length * 100)}%</i></div><div class="tile"><b>한 번 평균</b><span>${rTxt(avg)}</span><i>손절 폭 대비 · 0보다 커야 해요</i></div></div>
+      ${both.length ? `<p class="sm sub" style="margin:8px 0 0">한 번 평균 <b class="${cls(mine)}">${pct(mine)}</b>, 같은 기간 SPY는 <b class="${cls(sp)}">${pct(sp)}</b>${done.length < 20 ? " · 20번이 안 되면 운일 수 있어요" : ""}</p>` : ""}
+      ${done.map(p => `<div class="row rh"><span><b>${esc(p.t)}</b> <span class="mute sm">${md(p.start)}~${md(p.end)} · ${fx(p.entry)} → ${fx(p.exit)}</span></span><span>${rTxt(p.r)} <button class="ib sx" data-del="${p.id}" aria-label="삭제">✕</button></span></div>`).join("")}`; }
+  h += `<details style="margin-top:10px"><summary class="sm mute">기록 백업·옮기기</summary><p class="sm sub">텔레그램 안에서 연 화면과 크롬·사파리는 기록이 따로 저장돼요. 한 곳에서만 쓰고, 옮길 때는 아래 글자를 복사해 붙여넣으세요.</p>
+    <textarea class="pin" id="pbk" rows="3" aria-label="백업">${esc(JSON.stringify(PL))}</textarea><button class="ib" id="pim" style="margin-top:6px">붙여넣은 기록 불러오기</button></details></div>`;
+  el.innerHTML = h;
+  el.querySelectorAll("[data-sell]").forEach(b => b.onclick = () => { const p = PL.find(x => x.id === +b.dataset.sell), v = num($("#x_" + p.id).value), k = planState(p, PXC[p.t]).k;
+    if (!(v > 0)) { PMSG = "판 가격을 확인해 주세요"; return planList(); }
+    const spy = D.tickers.find(x => x.t === "SPY"); Object.assign(p, {exit: v / k, end: D.session, r: planR(p, v, k), spyEnd: spy ? spy.close : null}); savePL(`${p.t} 매매를 끝냈어요`); });
+  el.querySelectorAll("[data-del]").forEach(b => b.onclick = () => { if (!b.dataset.sure) { b.dataset.sure = 1; b.textContent = "정말 삭제?"; b.classList.add("dn"); return; }
+    PL = PL.filter(x => x.id !== +b.dataset.del); savePL("삭제했어요"); });
+  $("#pim").onclick = () => { let a = null; try { a = JSON.parse($("#pbk").value); } catch (e) {}
+    const ok = Array.isArray(a) ? a.map(cleanTrade).filter(Boolean) : [];
+    if (!ok.length) { PMSG = "읽을 수 있는 기록이 없어요. 지금 기록은 그대로예요."; return planList(); }
+    const have = new Set(PL.map(x => x.id)), add = ok.filter(x => !have.has(x.id)); PL = [...add, ...PL].sort((x, y) => y.id - x.id); savePL(`${add.length}개를 불러왔어요`); };
+}
+function planBind() {
+  if (TAB !== "plan") return;
+  const keep = () => store("mb_plan", PO);
+  $("#p_t").onchange = e => { PO.t = e.target.value; PO.entry = PO.stop = ""; keep(); render(); };
+  ["entry", "acct", "stop"].forEach(k => $("#p_" + k).oninput = e => { PO[k] = e.target.value; keep(); planOut(); });
+  document.querySelectorAll("[data-ps]").forEach(s => s.onclick = e => { const b = e.target.closest("button"); if (!b) return; const k = s.dataset.ps;
+    PO[k] = k === "unit" ? b.dataset.v : +b.dataset.v; [...s.children].forEach(x => x.classList.toggle("on", x === b));
+    if (k === "atr") { PO.stop = ""; $("#p_stop").value = ""; } if (k === "unit") $("#p_acct").placeholder = PO.unit === "krw" ? "예: 1000" : "예: 7500"; keep(); planOut(); });
+  planOut(); planList();
+}
+
 // ---- shell
 function render() {
   const v = $("#view");
   SEEN = new Set();
-  v.innerHTML = ({home, macro, tickers, record, glossary})[TAB]() + `<footer>${D.session} 마감 데이터 · 시장 읽기용, 매매 신호 아님<br>점선 밑줄 단어를 누르면 뜻이 나와요</footer>`;
+  v.innerHTML = ({home, plan, macro, tickers, record, glossary})[TAB]() + `<footer>${D.session} 마감 데이터 · 시장 읽기용, 매매 신호 아님<br>점선 밑줄 단어를 누르면 뜻이 나와요</footer>`;
   document.querySelectorAll("nav button").forEach(b => b.classList.toggle("on", b.dataset.tab === TAB));
   v.querySelectorAll("[data-t]").forEach(el => el.onclick = () => openTicker(el.dataset.t));
   v.querySelectorAll("[data-g]").forEach(el => { if (el.classList.contains("chip")) el.onclick = () => { TF.group = el.dataset.g; render(); }; });
   v.querySelectorAll("[data-m]").forEach(el => el.onclick = () => { MF = el.dataset.m; render(); });
   v.querySelectorAll("[data-day]").forEach(el => el.onclick = () => openDay(el.dataset.day));
   v.querySelectorAll("[data-cm]").forEach(el => el.onclick = () => { CM = shiftMonth(CM, +el.dataset.cm); render(); });
+  planBind();
   const gq = $("#gq"); if (gq) gq.oninput = () => { GQ = gq.value; const pos = gq.selectionStart; render(); const n = $("#gq"); n.focus(); n.setSelectionRange(pos, pos); };
   const q = $("#q"); if (q) q.oninput = () => { TF.q = q.value; const pos = q.selectionStart; render(); const n = $("#q"); n.focus(); n.setSelectionRange(pos, pos); };
 }
@@ -534,7 +687,7 @@ load().then(d => {
   D = d; buildTerms(); chartLib().catch(() => {});
   const dt = new Date(D.session + "T12:00:00");
   $("#when").textContent = `${dt.getMonth() + 1}/${dt.getDate()} 마감 기준`;
-  const h = location.hash.slice(1); if (["home", "macro", "tickers", "record", "glossary"].includes(h)) TAB = h;
+  const h = location.hash.slice(1); if (["home", "plan", "macro", "tickers", "record", "glossary"].includes(h)) TAB = h;
   render();
 }).catch(() => $("#view").innerHTML = '<div class="empty">데이터를 불러오지 못했어요</div>');
 </script>
