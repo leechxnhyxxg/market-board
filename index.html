@@ -125,7 +125,7 @@ border-radius:12px;padding:12px 14px;font-size:14px;max-width:696px;margin:0 aut
 <div class="sheet" id="sheet"><div class="bg"></div><div class="pn" id="sheetBody"></div></div>
 <div id="pop"></div>
 <script>
-const V = "202612282130";
+const V = "202612290656";
 const DIVKO = {regular_bull: ["상승 다이버전스", "가격은 저점을 낮췄는데 RSI는 저점을 높임 → 하락 힘이 빠지는 중"], hidden_bull: ["히든 상승 다이버전스", "가격은 저점을 높였는데 RSI는 저점을 낮춤 → 상승 추세 이어질 가능성"], regular_bear: ["하락 다이버전스", "가격은 고점을 높였는데 RSI는 고점을 낮춤 → 상승 힘이 빠지는 중"], hidden_bear: ["히든 하락 다이버전스", "가격은 고점을 낮췄는데 RSI는 고점을 높임 → 하락 추세 이어질 가능성"]};
 const MAS = [5, 20, 50, 70, 120, 200], MAON = new Set([20, 50, 200]);
 let GQ = "";
@@ -347,7 +347,15 @@ function record() {
   const b = r.bands;
   if (b) h += `</div><div class="card"><div class="lab">주간 ${T("±1σ")} 범위 적중률</div><div class="tiles"><div class="tile"><b>범위 안에서 마감</b><span>${b.inside_pct}%</span><i>알맞으면 약 68%</i></div><div class="tile"><b>기록</b><span>${b.weeks}주</span><i>종목 ${b.n}건</i></div></div>
     <p class="sm sub" style="margin:8px 0 0">지난주(${b.last.end.slice(5).replace("-", "/")} 마감) ${b.last.n}개 중 ${b.last.inside}개가 범위 안 · ${b.read ? esc(b.read) : "아직 주 수가 적어 판단하기 일러요(8주부터)"}</p>`;
-  return calendar() + h + "</div>";
+  return calendar() + h + "</div>" + loop(D.loop);
+}
+function loop(L) {  // what the weekly self-review learned, changed and is waiting for
+  if (!L || !L.changes.length && !L.lessons.length) return "";
+  const les = L.lessons.filter(x => x.status !== "폐기"), out = L.lessons.filter(x => x.status === "폐기");
+  return `<div class="card"><div class="lab">스스로 배운 것 · 매주 일요일 점검</div>${les.map(x => `<div class="row"><b>${T(x.lesson)}</b><div class="sm sub">${esc(x.evidence)}</div><span class="lv ${x.status === "유지" ? "강" : "중"}" style="margin:4px 0 0">${esc(x.status)} · 근거 ${x.n}건</span></div>`).join("")}
+    ${out.length ? `<p class="sm mute" style="margin:8px 0 0">틀린 것으로 보여 버린 교훈 ${out.length}개</p>` : ""}</div>`
+    + fold("고친 기록", L.changes.slice(0, 20).map(x => `<div class="row"><b>${esc(x.what)}</b><div class="sm sub">${mdd(x.date)} · ${esc(x.why)}</div></div>`).join(""))
+    + fold("다음에 확인할 것", L.next.map(x => `<div class="row"><b>${esc(x.what)}</b><div class="sm sub">${esc(x.when)}</div></div>`).join(""));
 }
 
 // ---- calendar of past sessions
@@ -522,21 +530,25 @@ function swingHead(s) {
   return `<div class="rh" style="align-items:baseline"><span style="font-size:22px;font-weight:800">주식 ${s.stock_pct}% · 현금 ${100 - s.stock_pct}%</span><b class="${STANCE[s.stance] || ""}">${esc(s.stance)}</b></div>
     <div class="bar" style="height:10px;margin:8px 0"><i style="width:${s.stock_pct}%"></i></div><p class="hl" style="margin:0">${T(s.summary)}</p>`;
 }
+let ORD = [];  // new orders first, then earlier ones still waiting
 function swing(s) {
+  const mg = Object.fromEntries(s.manage.map(m => [m.ticker, m]));
+  ORD = s.orders.concat(((D.book || {}).pending || []).filter(p => !s.orders.some(o => o.ticker === p.t)).map(p => ({ticker: p.t, how: p.how, price: p.price, stop: p.stop, target: p.target, weight_pct: p.weight, why: (mg[p.t] || {}).why || "", left: p.left, made: p.made})));
   const earn = t => { const e = (D.earnings || {})[t]; return e ? `실적 발표 ${mdd(e.date)}${e.estimate ? "(추정)" : ""}` : (D.tickers.find(x => x.t === t) || {}).group === "stocks" ? "실적 발표일 확인 필요" : ""; };
   const name = t => `<b style="font-size:17px">${esc(t)}</b> <span class="mute sm">${esc(SECTOR_KO[t] || "")}</span>`;
   let h = `<div class="card"><div class="lab">오늘의 스윙 포지션 · Claude 판단</div>${swingHead(s)}
     ${s.reasons.map(r => `<div class="news"><span class="tone ${r.side === "늘릴 이유" ? "우호" : "부담"}">${r.side === "늘릴 이유" ? "＋" : "－"} ${esc(r.area)}</span><div>${T(r.text)}</div></div>`).join("")}
-    <p class="sm sub" style="margin:8px 0 0"><b>생각이 바뀌는 때</b> ${T(s.flip)}</p></div>`;
+    <p class="sm sub" style="margin:8px 0 0"><b>생각이 바뀌는 때</b> ${T(s.flip)}</p>
+    ${(D.ai.review || {}).objection ? `<p class="sm" style="margin:10px 0 0;padding:9px 11px;border-radius:10px;background:var(--soft)"><b class="warn">반대 의견</b> ${T(D.ai.review.objection)}<br><span class="mute">다른 Claude가 데이터와 대조해 심사했어요${D.ai.review.fixed.length ? ` · 틀린 표현 ${D.ai.review.fixed.length}곳 고침` : ""}</span></p>` : ""}</div>`;
   const sells = s.manage.filter(m => m.action !== "유지");
   h += `<div class="card"><div class="lab">지금 할 일 · ${mdd(s.start)} 미국 장부터</div>`;
-  if (!s.orders.length && !sells.length) h += `<p class="p" style="margin:0"><b>새로 사거나 팔 것 없음.</b> 자리가 나올 때까지 기다려요.</p>`;
+  if (!ORD.length && !sells.length) h += `<p class="p" style="margin:0"><b>새로 사거나 팔 것 없음.</b> 자리가 나올 때까지 기다려요.</p>`;
   h += sells.map(m => `<div class="row"><div class="rh"><span>${name(m.ticker)}</span><b class="dn">${m.action === "취소" ? "주문 취소" : "장 시작에 전부 팔기"}</b></div><div class="sm sub">${T(m.why)}</div></div>`).join("");
-  h += s.orders.map((o, i) => `<div class="row"><div class="rh"><span>${name(o.ticker)}</span><b>비중 ${o.weight_pct}%</b></div>
+  h += ORD.map((o, i) => `<div class="row"><div class="rh"><span>${name(o.ticker)}${o.left ? ` <span class="lv 중">${mdd(o.made)}부터 기다리는 주문</span>` : ""}</span><b>비중 ${o.weight_pct}%</b></div>
     <div class="sm" style="color:var(--acc);font-weight:700">${o.how === "시가" ? HOW[o.how] : `${fx(o.price)} · ${HOW[o.how]}`}</div>${lvls(o.price, o.stop, o.target)}
-    <p class="sm" style="margin:4px 0">${T(o.why)}</p><p class="sm sub" style="margin:0"><b>틀릴 수 있는 이유</b> ${T(o.risk)}</p>
-    <p class="sm mute" style="margin:2px 0 0">${[earn(o.ticker), o.how === "시가" ? "" : "5거래일 안에 안 오면 취소"].filter(Boolean).join(" · ")}</p><div class="sz" data-o="${i}"></div></div>`).join("");
-  if (s.orders.length) h += `<div class="fld" style="border-top:1px solid var(--line);margin-top:6px;padding-top:12px"><label>내 계좌 크기</label><div><input class="pin" id="s_acct" inputmode="decimal" autocomplete="off" value="${esc(PO.acct)}"><span class="seg" id="s_unit">${[["krw", "만 원"], ["usd", "달러"]].map(([v, l]) => `<button data-v="${v}"${PO.unit === v ? ' class="on"' : ""}>${l}</button>`).join("")}</span><span class="sm mute nt">넣으면 몇 주인지 계산해요. 이 휴대폰에만 저장돼요.</span></div></div>`;
+    <p class="sm" style="margin:4px 0">${T(o.why)}</p>${o.risk ? `<p class="sm sub" style="margin:0"><b>틀릴 수 있는 이유</b> ${T(o.risk)}</p>` : ""}
+    <p class="sm mute" style="margin:2px 0 0">${[earn(o.ticker), o.how === "시가" ? "" : `${o.left || 5}거래일 안에 안 오면 취소`].filter(Boolean).join(" · ")}</p><div class="sz" data-o="${i}"></div></div>`).join("");
+  if (ORD.length) h += `<div class="fld" style="border-top:1px solid var(--line);margin-top:6px;padding-top:12px"><label>내 계좌 크기</label><div><input class="pin" id="s_acct" inputmode="decimal" autocomplete="off" value="${esc(PO.acct)}"><span class="seg" id="s_unit">${[["krw", "만 원"], ["usd", "달러"]].map(([v, l]) => `<button data-v="${v}"${PO.unit === v ? ' class="on"' : ""}>${l}</button>`).join("")}</span><span class="sm mute nt">넣으면 몇 주인지 계산해요. 이 휴대폰에만 저장돼요.</span></div></div>`;
   h += "</div>";
   if (s.avoid.length) h += `<div class="card"><div class="lab">지금은 피할 종목</div>${s.avoid.map(a => `<div class="row"><b>${esc(a.ticker)}</b> <span class="sm sub">${T(a.why)}</span></div>`).join("")}</div>`;
   return h;
@@ -558,7 +570,7 @@ function modelBook(b, s) {
 function swingBind() {
   const s = (D.ai || {}).swing; if (!s || !$("#s_acct")) return;
   const size = () => { const a = acctUsd();
-    document.querySelectorAll(".sz").forEach(el => { const o = s.orders[+el.dataset.o];
+    document.querySelectorAll(".sz").forEach(el => { const o = ORD[+el.dataset.o];
       if (!a) { el.innerHTML = ""; return; }
       const raw = a * o.weight_pct / 100 / o.price, q = raw >= 1 ? Math.floor(raw) : Math.floor(raw * 100) / 100, lose = q * (o.price - o.stop);
       el.innerHTML = q > 0 ? `<div class="sm" style="margin-top:6px">내 계좌면 <b>${fx(q, q < 1 ? 2 : 0)}주</b> · ${usd(q * o.price)} · 손절되면 <b class="dn">${usd(-lose)}</b>${fxRate() ? ` (${won(lose)})` : ""}${q < 1 ? " · 소수점 매수만 가능" : ""}</div>
